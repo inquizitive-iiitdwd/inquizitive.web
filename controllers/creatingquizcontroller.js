@@ -1,213 +1,184 @@
-import db from "../config.js";
-import fs from "fs";
-import multer from "multer";
-import { initializeApp } from "firebase/app";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+// // controller/creatingquizcontroller.js
 
-// Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyCwQcCNFhv2pjZctwh0mmO4lcTFN6sDHrc",
-  authDomain: "quizmaster-b0faf.firebaseapp.com",
-  projectId: "quizmaster-b0faf",
-  storageBucket: "gs://quizmaster-b0faf.appspot.com",
-  messagingSenderId: "620399637174",
-  appId: "1:620399637174:web:11397e200c8fc4c7866c17",
-  measurementId: "G-6MD1EF1R78"
-};
+// import { db } from "../config.js";
+// import fs from "fs"; // Not used in provided code, consider removing if truly unused
+// import uploadMiddleware from "../middlewares/upload.js";
+// import { initializeApp } from "firebase/app";
+// import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+// // import { ObjectId } from 'mongodb'; // Import ObjectId for _id handling
 
-// Initialize Firebase
-const firebaseApp = initializeApp(firebaseConfig);
-//const firebaseStorage = getStorage(firebaseApp);
+// // Firebase configuration
+// const firebaseConfig = {
+//     apiKey: process.env.FIREBASE_API_KEY,
+//     authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+//     projectId: process.env.FIREBASE_PROJECT_ID,
+//     storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+//     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+//     appId: process.env.FIREBASE_APP_ID,
+//     measurementId: process.env.FIREBASE_MEASUREMENT_ID,
+// };
+// const firebaseApp = initializeApp(firebaseConfig);
+// const storage = getStorage(firebaseApp); // Initialize Firebase Storage
 
-// Multer setup for file uploads
-const upload = multer({ dest: 'uploads/' }); 
+// export const uploadMediaQuestion = async (req, res) => {
+//     uploadMiddleware(req, res, async (err) => {
+//         if (err) {
+//             console.error("File upload middleware error:", err);
+//             return res.status(500).send("Error with file upload.");
+//         }
+//         const fileUrl = req.fileUrl; // Assuming uploadMiddleware sets this
+//         const mediaType = req.body.mediaType;
+//         const questionId = req.body.questionId; // This should be the MongoDB _id string now
+//         const quizName = req.body.name; // Need quiz name to find quiz_id
 
-// Express route handler for uploading media questions
-export const uploadMediaQuestion = async (req, res) => {
-  // Using Multer to handle file upload
-  upload.single('file')(req, res, async (err) => {
-    if (err) {
-      return res.status(500).send('Error with file upload.');
-    }
+//         if (!fileUrl) return res.status(400).send("No file uploaded.");
+//         if (!questionId) return res.status(400).send("Question ID is required.");
+//         if (!quizName) return res.status(400).send("Quiz name is required.");
 
-    const file = req.file;
-    const mediaType = req.body.mediaType;
-    const questionId = req.body.questionId;
-    
-    var fileUrl;
-    if (!file) {
-    return res.status(400).send('No file uploaded.');
-    }
-    try {
-    // Read the file and convert it to a buffer
-    const fileBuffer = fs.readFileSync(file.path);
-    // Firebase storage reference
-    const storage = getStorage();
-    if(mediaType==='image'){
-    //console.log("image")
-    const storageRef = ref(storage, `image/${file.originalname}`);
-    await uploadBytes(storageRef, fileBuffer);
-    fileUrl = await getDownloadURL(storageRef);
-    }
-    else if(mediaType==='audio'){
-    //console.log("audio")
-    const storageRef = ref(storage, `audio/${file.originalname}`);
-    await uploadBytes(storageRef, fileBuffer);
-    fileUrl = await getDownloadURL(storageRef);
-    }
-    else if(mediaType==='video'){
-    const storageRef = ref(storage, `video/${file.originalname}`);
-    await uploadBytes(storageRef, fileBuffer);
-    fileUrl = await getDownloadURL(storageRef);
-    }
-    console.log("file",fileUrl)
-    // Insert file reference into the database
-    await db.query('INSERT INTO quiz_question(question_id,file_type,file_url) VALUES ($1, $2,$3)', [questionId,mediaType,fileUrl]);
-    // Clean up the uploaded file
-    fs.unlinkSync(file.path);
-    res.status(200).json({ message: 'File uploaded successfully.' });// getting error
-    //file ko gip me kar ke save kar sakte hai
-    } catch (err) {
-    console.error('Error uploading file:', err);
-    res.status(500).send('Error uploading file.');
-    }
-  });
-};
+//         try {
+//             const quiz = await mongoDb.collection('quizzes').findOne({ name: quizName });
+//             if (!quiz) throw new Error("Quiz not found.");
 
+//             // Find question by _id string and quiz_id
+//             const updateResult = await mongoDb.collection('questions').findOneAndUpdate(
+//                 { _id: new ObjectId(questionId), quiz_id: quiz._id }, // Use ObjectId for _id
+//                 { $set: { "media.type": mediaType, "media.url": fileUrl } },
+//                 { returnDocument: 'after' } // Return the updated document
+//             );
 
+//             if (!updateResult.value) { // Check if a document was actually found and updated
+//                 return res.status(404).json({ message: "Question not found for given ID and quiz." });
+//             }
 
-// File to store quiz name
-//const quizNameFilePath = "./quizname2.txt";
+//             res.status(200).json({ message: "File uploaded successfully.", media: updateResult.value.media });
+//         } catch (err) {
+//             console.error("Error uploading file:", err);
+//             res.status(500).send("Error uploading file.");
+//         }
+//     });
+// };
 
-// Function to set quiz name to a file
-export const setQuizNameToFile = async (req, res) => {
-  const quizName = req.body.name;
-  console.log("setQuizName",quizName)
-  if (!quizName) {
-    return res.status(400).json({ message: "Quiz name is required" });
-  }
+// // **Recommend removing this function if setQuizNameToFile in routes/creatingquiz.js handles it.**
+// // export const setQuizNameToFile = async (req, res) => {
+// //     const name = req.body.name;
+// //     console.log("setQuizName", name);
+// //     if (!name) return res.status(400).json({ message: "Quiz name is required" });
+// //     try {
+// //         await mongoDb.collection('quizzes').findOneAndUpdate(
+// //             { name }, { $set: { name, created_at: new Date(), status: 'pending' } }, { upsert: true }
+// //         );
+// //     } catch (err) { console.log(err); }
+// //     res.status(200).json({ message: "Quiz set successfully" });
+// // };
 
-  //fs.writeFileSync(quizNameFilePath, quizName, "utf8");
-  try{
-    await db.query("UPDATE tempFileII SET quizName =$1 where flag2=$2",[quizName,200])
-    //res.status(200).send('quiz name added in database')
-  }catch(err){
-    console.log(err)
-  }
-  res.status(200).json({ message: 'Quiz set  successfully' });
-};
+// export const getQuestion = async (req, res) => {
+//     try {
+//         const name = req.query.name || 'default';
+//         console.log("qizName getquestion", name);
+//         const quiz = await mongoDb.collection('quizzes').findOne({ name });
+//         if (!quiz) return res.status(404).json({ error: "Quiz not found" });
+//         if (quiz.status !== 'approved') return res.status(403).json({ error: "Quiz not approved" });
+//         // Include quizname and is_buzzer_round in the fetched questions
+//         const questions = await mongoDb.collection('questions').find({ quiz_id: quiz._id }).toArray();
+//         const questionsWithBuzzerStatus = questions.map(q => ({
+//             ...q,
+//             quizname: quiz.name, // Ensure quizname is attached
+//             is_buzzer_round: quiz.round_questions[`round${q.round_number}`]?.is_buzzer_round || false
+//         }));
+//         res.status(200).json({ questions: questionsWithBuzzerStatus, quizName: name });
+//     } catch (err) {
+//         console.error("Error getting questions:", err);
+//         res.status(500).json({ error: "Failed to get questions" });
+//     }
+// };
 
-// Function to get questions based on the quiz name
-export const getQuestion = async (req, res) => {
-  try {
-    // if (!fs.existsSync(quizNameFilePath)) {
-    //   return res.status(400).json({ message: "Quiz name file not found" });
-    // }
-    const response=await db.query("select quizName from tempFileII")
-    console.log("response tempFileII",response.rows[0].quizname)
-    const quizName =response.rows[0].quizname
-    //const quizName = fs.readFileSync(quizNameFilePath, "utf8");
-    console.log("qizName getquestion",quizName)
-    const result = await db.query('SELECT * FROM quiz_question WHERE quizname = $1 ORDER BY question_id ASC', [quizName]);
-    console.log(result)
-     res.status(200).json({questions:result.rows,quizName:quizName});
-  } catch (err) {
-    console.error('Error getting questions:', err);
-    res.status(500).json({ error: 'Failed to get questions' });
-  }
-};
+// export const getQuestionsForQuiz = async (req, res) => {
+//     try {
+//         const name = req.query.name || 'default';
+//         console.log("Fetching questions for quiz:", name);
+//         const quiz = await mongoDb.collection('quizzes').findOne({ name });
+//         if (!quiz) return res.status(404).json({ error: "Quiz not found" });
+//         const questions = await mongoDb.collection('questions').find({ quiz_id: quiz._id }).toArray();
+//         // Dynamically add is_buzzer_round and quizname to each question object for frontend display
+//         const questionsWithBuzzerStatus = questions.map(q => ({
+//             ...q,
+//             quizname: quiz.name, // Ensure quizname is attached
+//             is_buzzer_round: quiz.round_questions[`round${q.round_number}`]?.is_buzzer_round || false
+//         }));
+//         res.status(200).json(questionsWithBuzzerStatus);
+//     } catch (err) {
+//         console.error("Error fetching questions:", err);
+//         res.status(500).json({ error: "Failed to fetch questions" });
+//     }
+// };
 
-// Function to delete a question
-export const deleteQuestion = async (req, res) => {
-  const questionId = req.body.question_id;
+// export const deleteQuestion = async (req, res) => {
+//     const questionId = req.body.question_id; // This is a MongoDB _id string
+//     const quizName = req.body.name; // Need quiz name to find quiz_id
+//     if (!questionId) return res.status(400).json({ error: "Question ID is required" });
+//     if (!quizName) return res.status(400).json({ error: "Quiz name is required" });
 
-  if (!questionId) {
-    return res.status(400).json({ error: "Question ID is required" });
-  }
+//     try {
+//         const quiz = await mongoDb.collection('quizzes').findOne({ name: quizName });
+//         if (!quiz) return res.status(404).json({ error: "Quiz not found" });
 
-  try {
-    await db.query("DELETE FROM quiz_question WHERE question_id = $1", [questionId]);
-    res.status(200).json({ message: 'Question deleted successfully' });
-  } catch (err) {
-    console.error('Error deleting question:', err);
-    res.status(500).json({ error: 'Failed to delete question' });
-  }
-};
+//         const result = await mongoDb.collection('questions').deleteOne({ _id: new ObjectId(questionId), quiz_id: quiz._id }); // Use ObjectId
+//         if (result.deletedCount === 0) return res.status(404).json({ error: "Question not found or does not belong to this quiz." });
+//         res.status(200).json({ message: "Question deleted successfully" });
+//     } catch (err) {
+//         console.error("Error deleting question:", err);
+//         res.status(500).json({ error: "Failed to delete question" });
+//     }
+// };
 
-export const addMarks = async (req, res) => {
-  const { marks, roomKey, quizName, timestamp } = req.body.data;
-  console.log(marks, roomKey, quizName);
+// // ... addMarks and getMarks remain unchanged
+// export const addMarks = async (req, res) => {
+//     const { marks, roomKey, quizName, timestamp } = req.body.data;
+//     console.log(marks, roomKey, quizName);
+//     try {
+//         if (!roomKey) return res.status(404).json({ ok: false, message: "Room key is missing." });
+//         const eventRegResponse = await db.query("SELECT leadmailid FROM eventregistration WHERE teamkey = $1", [roomKey]);
+//         if (eventRegResponse.rowCount === 0) return res.status(404).json({ ok: false, message: "Invalid room key." });
+//         const leadmailid = eventRegResponse.rows[0].leadmailid.trim();
+//         console.log("Lead Mail ID:", leadmailid);
+//         const quiz = await mongoDb.collection('quizzes').findOne({ name: quizName });
+//         if (!quiz || quiz.status !== 'approved') return res.status(403).json({ ok: false, message: "Quiz not approved or not found" });
+//         const existingSubmission = await mongoDb.collection('user_responses').findOne({ user_id: leadmailid, quiz_id: quiz._id });
+//         if (existingSubmission) {
+//             await mongoDb.collection('user_responses').updateOne(
+//                 { _id: existingSubmission._id },
+//                 { $set: { score: marks, timestamp: new Date(timestamp) } }
+//             );
+//         } else {
+//             await mongoDb.collection('user_responses').insertOne({
+//                 quiz_id: quiz._id, user_id: leadmailid, score: marks, timestamp: new Date(timestamp), responses: []
+//             });
+//         }
+//         console.log("Marks successfully updated");
+//         res.status(200).json({ ok: true, message: "Marks successfully updated" });
+//     } catch (error) {
+//         console.error("Error:", error);
+//         res.status(500).json({ ok: false, error: error.message });
+//     }
+// };
 
-  try {
-    if (!roomKey) {
-      return res.status(404).json({ ok: false, message: "Room key is missing." });
-    }
-
-    // Fetch leadmailid from eventregistration table
-    const response = await db.query('SELECT leadmailid FROM eventregistration WHERE teamkey=$1', [roomKey]);
-
-    if (response.rowCount === 0) {
-      return res.status(404).json({ ok: false, message: "Invalid room key." });
-    }
-
-    const leadmailid = response.rows[0].leadmailid;
-    console.log("Lead Mail ID:", leadmailid);
-
-    // Check if the user has already submitted the quiz
-    const res2 = await db.query('SELECT leadmailid, quizName FROM quizmarks WHERE leadmailid=$1 AND quizName=$2', [leadmailid, quizName]);
-
-    if (res2.rowCount > 0) {
-      return res.status(400).json({ ok: false, message: "You already submitted the quiz!" });
-    }
-
-    // Insert marks if user hasn't submitted before
-    await db.query('INSERT INTO quizmarks(leadmailid, marks, quizName, timestamp) VALUES($1, $2, $3, $4)', 
-      [leadmailid, marks, quizName, timestamp]);
-
-    console.log("Marks successfully updated");
-    return res.status(200).json({ ok: true, message: "Marks successfully updated" });
-
-  } catch (error) {
-    console.error("Error:", error);
-    return res.status(500).json({ ok: false, error: error.message });
-  }
-};
-
-
-export const getMarks =async (req,res)=>{
-  try{
-    const quizName =req.query.quizName;
-    console.log(quizName);
-
-    if(!quizName){
-      res.status(404).json({ok:false,marks:"Marks are not being Uploaded"});
-    }
-
-    const response = await db.query('SELECT * from quizmarks where quizName=$1',[quizName]);
-    console.log(response.rows);
-
-    if(response.rows.length==0){
-      res.status(404).json({ok:false,marks:"no marks are uploaded"});
-    }
-
-    const res2 = await db.query(
-      'SELECT quizmarks.leadmailid, quizmarks.marks,quizmarks.timestamp, eventregistration.teamname ' +
-      'FROM quizmarks ' +
-      'INNER JOIN eventregistration ON quizmarks.leadmailid = eventregistration.leadmailid ' +
-      'WHERE quizName = $1 ' +
-      'ORDER BY quizmarks.marks DESC,quizmarks.timestamp ASC', // Sort by marks in descending order
-      [quizName]
-    );
-
-    if(res2.rows.length >0){
-    console.log("Joined Response:", res2.rows);
-    return res.status(200).json({ ok: true, marks: res2.rows, quizName: quizName });
-    }
-    else{
-      return res.status(404).json({ok:false,quizName:quizName});
-    }
-  } catch (error) {
-    console.error("Error in getMarks:", error);
-    return res.status(500).json({ ok: false, error: error.message });
-  }
-};
+// export const getMarks = async (req, res) => {
+//     try {
+//         const quizName = req.query.name;
+//         console.log(quizName);
+//         if (!quizName) res.status(404).json({ ok: false, marks: "Marks are not being uploaded" });
+//         const quiz = await mongoDb.collection('quizzes').findOne({ name: quizName });
+//         if (!quiz || quiz.status !== 'approved') return res.status(403).json({ ok: false, message: "Quiz not approved or not found" });
+//         const response = await mongoDb.collection('user_responses').find({ quiz_id: quiz._id }).toArray();
+//         if (response.length === 0) res.status(404).json({ ok: false, marks: "no marks are uploaded" });
+//         const marksWithTeamname = await Promise.all(response.map(async (mark) => {
+//             const eventRegResult = await db.query("SELECT teamname FROM eventregistration WHERE leadmailid = $1", [mark.user_id.trim()]);
+//             return { leadmailid: mark.user_id.trim(), marks: mark.score, timestamp: mark.timestamp, teamname: eventRegResult.rows[0]?.teamname || "N/A" };
+//         }));
+//         if (marksWithTeamname.length > 0) res.status(200).json({ ok: true, marks: marksWithTeamname, quizName });
+//         else res.status(404).json({ ok: false, quizName });
+//     } catch (error) {
+//         console.error("Error in getMarks:", error);
+//         res.status(500).json({ ok: false, error: error.message });
+//     }
+// };

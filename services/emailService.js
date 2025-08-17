@@ -1,63 +1,312 @@
 import nodemailer from "nodemailer";
 
-// const transporter = nodemailer.createTransport({
-//   service: "gmail",
-//   auth: {
-//     user: process.env.EMAIL_USER,
-//     pass: process.env.EMAIL_PASS,
-//   },
-// });
-
 const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST,
-  port: process.env.EMAIL_PORT,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  },
+    host: process.env.EMAIL_HOST,
+    port: process.env.EMAIL_PORT,
+    secure: process.env.EMAIL_PORT == 465, // Use 'true' if port is 465 (SSL/TLS), 'false' otherwise
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+    },
 });
 
-//I have to change it when I got frontend. means the mails will send to open frontend page where there will button for verify which will call this verification link(api endpoint)
-export const sendVerificationEmail = async (email, verificationLink) => {
-  // console.log("email is sending", email);
-  const mailOptions = {
-    from: process.env.EMAIL_USER,
-    to: email,
-    subject: "verification link for email ✔",
-    text: `To complete your verification, please click the link below:\n\n${verificationLink}`,
-  };
-
-  transporter.sendMail(mailOptions, function (error, info) {
+// Verify transporter configuration on startup
+transporter.verify((error, success) => {
     if (error) {
-      console.log("Error sending email", error);
-      throw new Error("error");
+        console.error("Email transporter configuration error:", error);
     } else {
-      console.log("Email sent: " + info.response);
-      console.log("Sending email to:", email);
+        console.log("Email transporter is ready");
     }
-  });
+});
+
+// Helper function to create a common email template
+const createEmailTemplate = (subject, contentHtml, contentText) => {
+    return `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${subject}</title>
+        <style>
+            body {
+                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                background-color: #f4f4f4;
+                margin: 0;
+                padding: 0;
+                -webkit-font-smoothing: antialiased;
+                -moz-osx-font-smoothing: grayscale;
+            }
+            .email-container {
+                max-width: 600px;
+                margin: 20px auto;
+                background-color: #ffffff;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+                overflow: hidden;
+            }
+            .email-header {
+                background-color: #624a82; /* Deep purple from your gradients */
+                padding: 20px 30px;
+                color: #ffffff;
+                text-align: center;
+            }
+            .email-header h1 {
+                margin: 0;
+                font-size: 28px;
+                font-weight: 700;
+            }
+            .email-body {
+                padding: 30px;
+                color: #333333;
+                line-height: 1.6;
+                font-size: 16px;
+            }
+            .email-body p {
+                margin-bottom: 15px;
+            }
+            .email-button-container {
+                text-align: center;
+                margin: 25px 0;
+            }
+            .email-button {
+                display: inline-block;
+                padding: 12px 25px;
+                background-color: #6a0dad; /* Purple for button */
+                color: #ffffff !important; /* !important to override client styles */
+                text-decoration: none;
+                border-radius: 6px;
+                font-weight: bold;
+                font-size: 16px;
+            }
+            .email-footer {
+                background-color: #f0f0f0;
+                padding: 20px 30px;
+                text-align: center;
+                font-size: 12px;
+                color: #777777;
+                border-top: 1px solid #e0e0e0;
+            }
+            .email-footer a {
+                color: #6a0dad;
+                text-decoration: none;
+            }
+            .highlight {
+                color: #6a0dad;
+                font-weight: bold;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="email-container">
+            <div class="email-header">
+                <h1>InQuizitive Club</h1>
+            </div>
+            <div class="email-body">
+                ${contentHtml}
+            </div>
+            <div class="email-footer">
+                <p>If you have any questions, please contact us at <a href="mailto:${process.env.EMAIL_USER}">${process.env.EMAIL_USER}</a></p>
+                <p>&copy; ${new Date().getFullYear()} InQuizitive Club. All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    `;
+};
+
+
+export const sendVerificationEmail = async (email, verificationLink) => {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("Email credentials are missing in .env");
+    }
+
+    const subject = "Verify Your Email for InQuizitive Club";
+    const htmlContent = `
+        <p>Hello there,</p>
+        <p>Thank you for registering with <strong>InQuizitive Club</strong>! To activate your account and start your quiz journey, please verify your email address by clicking the button below:</p>
+        <div class="email-button-container">
+            <a href="${verificationLink}" class="email-button">Verify Email Address</a>
+        </div>
+        <p>This link is valid for a limited time.</p>
+        <p>If you did not register for an account, please ignore this email.</p>
+        <p>Best regards,</p>
+        <p>The InQuizitive Club Team</p>
+    `;
+    const textContent = `
+        Hello there,
+
+        Thank you for registering with InQuizitive Club! To activate your account, please verify your email address by clicking the link below:
+
+        ${verificationLink}
+
+        This link is valid for a limited time.
+
+        If you did not register for an account, please ignore this email.
+
+        Best regards,
+        The InQuizitive Club Team
+    `;
+
+    const mailOptions = {
+        from: `InQuizitive Club <${process.env.EMAIL_USER}>`, // FIX: Better "from" display name
+        to: email,
+        subject: subject,
+        text: textContent, // Always include a plain text version for email clients that don't render HTML
+        html: createEmailTemplate(subject, htmlContent, textContent),
+    };
+
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        console.log("Verification email sent: " + info.response);
+        console.log("Sending verification email to:", email);
+        return info;
+    } catch (error) {
+        console.error("Error sending verification email:", error);
+        throw new Error("Failed to send verification email");
+    }
 };
 
 export const sendresetpassword = async (email, link) => {
-  async function main() {
-    const info = transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: email, // list of receivers
-      subject: "verification otp ✔", // Subject line
-      text: `click link to cverify ${link}. You can get a new code after 5 minutes.`, // link will open the frontend part and at there one button will be there to post req with id ,token and password
-    });
-  }
-  main();
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("Email credentials are missing in .env");
+    }
+
+    const subject = "InQuizitive Club: Reset Your Password";
+    const htmlContent = `
+        <p>Hello,</p>
+        <p>You have requested to reset your password for your InQuizitive Club account. Please click the button below to reset your password:</p>
+        <div class="email-button-container">
+            <a href="${link}" class="email-button">Reset Password</a>
+        </div>
+        <p>This link is valid for 15 minutes. If you did not request a password reset, please ignore this email.</p>
+        <p>You can get a new code after 5 minutes if this one expires.</p>
+        <p>Best regards,</p>
+        <p>The InQuizitive Club Team</p>
+    `;
+    const textContent = `
+        Hello,
+
+        You have requested to reset your password for your InQuizitive Club account. Please use the link below to reset your password:
+
+        ${link}
+
+        This link is valid for 15 minutes. You can get a new code after 5 minutes if this one expires.
+
+        If you did not request a password reset, please ignore this email.
+
+        Best regards,
+        The InQuizitive Club Team
+    `;
+
+    const mailOptions = {
+        from: `InQuizitive Club <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: subject,
+        text: textContent,
+        html: createEmailTemplate(subject, htmlContent, textContent),
+    };
+
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        console.log("Password reset email sent: " + info.response);
+        return info;
+    } catch (error) {
+        console.error("Error sending reset email:", error);
+        throw new Error("Failed to send reset email");
+    }
 };
 
 export const sendNotificationEmail = async (email, subject, content) => {
-  async function main() {
-    const info = transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: email, // list of receivers
-      subject: subject,
-      text: content,
-    });
-  }
-  main();
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("Email credentials are missing in .env");
+    }
+
+    // For notification, you might just want plain text or a very simple template
+    const htmlContent = `<p>Hello,</p><p>${content.replace(/\n/g, '<br/>')}</p><p>Best regards,</p><p>The InQuizitive Club Team</p>`;
+    const textContent = `Hello,\n\n${content}\n\nBest regards,\nThe InQuizitive Club Team`;
+
+    const mailOptions = {
+        from: `InQuizitive Club <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: subject,
+        text: textContent,
+        html: createEmailTemplate(subject, htmlContent, textContent), // Use general template
+    };
+
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        console.log("Notification email sent: " + info.response);
+        return info;
+    } catch (error) {
+        console.error("Error sending notification email:", error);
+        throw new Error("Failed to send notification email");
+    }
+};
+
+/**
+ * Sends a confirmation email to the team leader after successful event registration.
+ * @param {object} registrationData - The registration data object.
+ */
+export const sendRegistrationSuccessEmail = async (registrationData) => {
+    const { teamLeaderName, leadMailId, teamName, members } = registrationData;
+    const subject = `Registration Successful for ${teamName}!`;
+    
+    // Dynamically generate the team members list for the email body
+    const memberListHtml = members.map((m, index) => `<li style="margin-bottom: 5px;"><strong>Member ${index + 1}:</strong> ${m.name} (${m.id})</li>`).join('');
+
+    const htmlContent = `
+        <p>Hello ${teamLeaderName},</p>
+        <p>Congratulations! Your team, <strong>${teamName}</strong>, has been successfully registered for the event.</p>
+        <p>Here are your team details:</p>
+        <ul style="padding-left: 20px;">
+            <li style="margin-bottom: 5px;"><strong>Team Leader:</strong> ${teamLeaderName} (${registrationData.teamLeaderId})</li>
+            ${memberListHtml}
+        </ul>
+        <p>Awaiting approval from the quiz master. Once your presence is acknowledged, you will receive a follow-up email.</p>
+        <p>Best regards,<br/>The InQuizitive Club Team</p>
+    `;
+
+    const mailOptions = {
+        from: `InQuizitive Club <${process.env.EMAIL_USER}>`,
+        to: leadMailId,
+        subject: subject,
+        html: createEmailTemplate(subject, htmlContent, subject),
+    };
+
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        console.log("Registration success email sent: " + info.response);
+    } catch (error) {
+        console.error("Error sending registration success email:", error);
+    }
+};
+
+/**
+ * Sends a notification to the team leader confirming their presence is acknowledged.
+ * @param {string} email - The team leader's email.
+ * @param {string} teamName - The team's name.
+ */
+export const sendPresenceAcknowledgedEmail = async (email, teamName) => {
+    const subject = "Your Presence is Acknowledged";
+    const htmlContent = `
+        <p>Hello,</p>
+        <p>This is a confirmation that your team, <strong>${teamName}</strong>, has been marked as present for the event.</p>
+        <p>We look forward to seeing you at the event!</p>
+        <p>Best regards,<br/>The InQuizitive Club Team</p>
+    `;
+
+    const mailOptions = {
+        from: `InQuizitive Club <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: subject,
+        html: createEmailTemplate(subject, htmlContent, subject),
+    };
+
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        console.log("Presence acknowledged email sent: " + info.response);
+    } catch (error) {
+        console.error("Error sending presence acknowledged email:", error);
+    }
 };
